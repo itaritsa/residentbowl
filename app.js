@@ -16,6 +16,7 @@ const optionBtns = document.querySelectorAll('.option-btn');
 const yourAnswerText = document.getElementById('your-answer');
 
 const lockSurveyBtn = document.getElementById('lock-survey-btn');
+const resetSurveyBtn = document.getElementById('reset-survey-btn');
 const resultsBody = document.getElementById('results-body');
 
 // State
@@ -62,9 +63,11 @@ function updateControllerUI(participants) {
         const p = participants[id];
         const tr = document.createElement('tr');
         const ansHtml = p.answer ? `<span class="answer-badge">${p.answer}</span>` : '<span style="color:var(--text-muted)">-</span>';
+        const timeHtml = p.responseTime ? `${p.responseTime}s` : '<span style="color:var(--text-muted)">-</span>';
         tr.innerHTML = `
             <td>${p.name}</td>
             <td>${ansHtml}</td>
+            <td>${timeHtml}</td>
         `;
         resultsBody.appendChild(tr);
     });
@@ -111,6 +114,10 @@ function lockSurvey() {
 
 lockSurveyBtn.addEventListener('click', lockSurvey);
 
+resetSurveyBtn.addEventListener('click', () => {
+    socket.emit('reset_survey');
+});
+
 document.addEventListener('keydown', (e) => {
     if (currentRole === 'controller' && e.code === 'Space') {
         e.preventDefault(); // Prevent scrolling
@@ -123,12 +130,20 @@ socket.on('state_update', (state) => {
     isSurveyLocked = state.surveyLocked;
     
     if (currentRole === 'participant') {
+        if (!isSurveyLocked) {
+            mySelectedAnswer = null;
+            optionBtns.forEach(b => b.classList.remove('selected'));
+            yourAnswerText.textContent = '';
+        }
         updateParticipantUI();
     } else if (currentRole === 'controller') {
         updateControllerUI(state.participants);
         if (isSurveyLocked) {
             lockSurveyBtn.disabled = true;
             lockSurveyBtn.textContent = 'Survey Locked';
+        } else {
+            lockSurveyBtn.disabled = false;
+            lockSurveyBtn.textContent = 'Lock Survey Now';
         }
     }
 });

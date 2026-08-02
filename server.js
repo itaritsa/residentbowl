@@ -15,8 +15,9 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-let participants = {}; // socketId -> { name, answer }
+let participants = {}; // socketId -> { name, answer, responseTime }
 let surveyLocked = false;
+let surveyStartTime = Date.now();
 
 io.on('connection', (socket) => {
     console.log('A user connected:', socket.id);
@@ -26,7 +27,7 @@ io.on('connection', (socket) => {
 
     socket.on('join', ({ name, role }) => {
         if (role === 'participant') {
-            participants[socket.id] = { name, answer: null };
+            participants[socket.id] = { name, answer: null, responseTime: null };
             io.emit('state_update', { surveyLocked, participants });
         }
     });
@@ -34,6 +35,7 @@ io.on('connection', (socket) => {
     socket.on('submit_answer', (answer) => {
         if (!surveyLocked && participants[socket.id]) {
             participants[socket.id].answer = answer;
+            participants[socket.id].responseTime = ((Date.now() - surveyStartTime) / 1000).toFixed(2);
             io.emit('state_update', { surveyLocked, participants });
         }
     });
@@ -41,6 +43,16 @@ io.on('connection', (socket) => {
     socket.on('lock_survey', () => {
         // Can be triggered by controller
         surveyLocked = true;
+        io.emit('state_update', { surveyLocked, participants });
+    });
+
+    socket.on('reset_survey', () => {
+        surveyLocked = false;
+        surveyStartTime = Date.now();
+        Object.keys(participants).forEach(id => {
+            participants[id].answer = null;
+            participants[id].responseTime = null;
+        });
         io.emit('state_update', { surveyLocked, participants });
     });
 

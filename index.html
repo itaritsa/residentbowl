@@ -45,7 +45,10 @@
                 <h2>Controller Dashboard</h2>
                 <div class="controller-controls">
                     <p class="instruction">Press <strong>SPACE</strong> key to stop time and lock the survey.</p>
-                    <button id="lock-survey-btn" class="btn danger">Lock Survey Now</button>
+                    <div>
+                        <button id="lock-survey-btn" class="btn danger" style="margin-bottom: 8px;">Lock Survey Now</button>
+                        <button id="reset-survey-btn" class="btn secondary">Reset Survey</button>
+                    </div>
                 </div>
                 <div class="results-container">
                     <h3>Participant Answers</h3>
@@ -55,6 +58,7 @@
                                 <tr>
                                     <th>Name</th>
                                     <th>Answer</th>
+                                    <th>Time (s)</th>
                                 </tr>
                             </thead>
                             <tbody id="results-body">
