@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Survey</title>
+    <meta name="description" content="A real-time interactive survey application.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        
+        <!-- Join Screen -->
+        <div id="join-screen" class="screen active">
+            <div class="glass-panel">
+                <h1>Join Survey</h1>
+                <input type="text" id="name-input" placeholder="Enter your Name" autocomplete="off" />
+                <div class="button-group">
+                    <button class="btn primary" id="join-participant-btn">Join as Participant</button>
+                    <button class="btn secondary" id="join-controller-btn">Join as Controller</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Participant Screen -->
+        <div id="participant-screen" class="screen">
+            <div class="glass-panel">
+                <h2>Select your answer</h2>
+                <div id="lock-status" class="status-badge">Survey Open</div>
+                <div class="options-grid">
+                    <button class="option-btn" data-value="A">A</button>
+                    <button class="option-btn" data-value="B">B</button>
+                    <button class="option-btn" data-value="C">C</button>
+                    <button class="option-btn" data-value="D">D</button>
+                    <button class="option-btn" data-value="E">E</button>
+                </div>
+                <div id="your-answer" class="info-text"></div>
+            </div>
+        </div>
+
+        <!-- Controller Screen -->
+        <div id="controller-screen" class="screen">
+            <div class="glass-panel wide">
+                <h2>Controller Dashboard</h2>
+                <div class="controller-controls">
+                    <p class="instruction">Press <strong>SPACE</strong> key to stop time and lock the survey.</p>
+                    <button id="lock-survey-btn" class="btn danger">Lock Survey Now</button>
+                </div>
+                <div class="results-container">
+                    <h3>Participant Answers</h3>
+                    <div class="table-wrapper">
+                        <table id="results-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Answer</th>
+                                </tr>
+                            </thead>
+                            <tbody id="results-body">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
