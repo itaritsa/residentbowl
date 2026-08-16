@@ -15,7 +15,8 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-let participants = {}; // socketId -> { name, answer, responseTime }
+let participants = {}; // userId -> { name, answer, responseTime }
+let socketToUser = {}; // socketId -> userId
 let surveyLocked = false;
 let surveyStartTime = Date.now();
 
@@ -25,17 +26,23 @@ io.on('connection', (socket) => {
     // Provide initial state
     socket.emit('state_update', { surveyLocked, participants });
 
-    socket.on('join', ({ name, role }) => {
-        if (role === 'participant') {
-            participants[socket.id] = { name, answer: null, responseTime: null };
+    socket.on('join', ({ name, role, userId }) => {
+        if (role === 'participant' && userId) {
+            socketToUser[socket.id] = userId;
+            if (!participants[userId]) {
+                participants[userId] = { name, answer: null, responseTime: null };
+            } else {
+                participants[userId].name = name; // Update name in case they changed it
+            }
             io.emit('state_update', { surveyLocked, participants });
         }
     });
 
     socket.on('submit_answer', (answer) => {
-        if (!surveyLocked && participants[socket.id]) {
-            participants[socket.id].answer = answer;
-            participants[socket.id].responseTime = ((Date.now() - surveyStartTime) / 1000).toFixed(2);
+        const userId = socketToUser[socket.id];
+        if (!surveyLocked && userId && participants[userId]) {
+            participants[userId].answer = answer;
+            participants[userId].responseTime = ((Date.now() - surveyStartTime) / 1000).toFixed(2);
             io.emit('state_update', { surveyLocked, participants });
         }
     });
@@ -57,9 +64,10 @@ io.on('connection', (socket) => {
     });
 
     socket.on('disconnect', () => {
-        if (participants[socket.id]) {
-            delete participants[socket.id];
-            io.emit('state_update', { surveyLocked, participants });
+        // We no longer delete participants on disconnect so their answers stay visible
+        const userId = socketToUser[socket.id];
+        if (userId) {
+            delete socketToUser[socket.id];
         }
     });
 });

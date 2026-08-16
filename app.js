@@ -23,6 +23,17 @@ const resultsBody = document.getElementById('results-body');
 let currentRole = null; // 'participant' | 'controller'
 let isSurveyLocked = false;
 let mySelectedAnswer = null;
+let myUserId = localStorage.getItem('surveyUserId');
+if (!myUserId) {
+    myUserId = 'user_' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('surveyUserId', myUserId);
+}
+
+// Pre-fill name if available
+const savedName = localStorage.getItem('surveyName');
+if (savedName) {
+    nameInput.value = savedName;
+}
 
 // Helpers
 function switchScreen(screenName) {
@@ -30,22 +41,32 @@ function switchScreen(screenName) {
     screens[screenName].classList.add('active');
 }
 
-function updateParticipantUI() {
+function updateParticipantUI(participants) {
+    let myTime = '';
+    if (participants && participants[myUserId] && participants[myUserId].responseTime) {
+        myTime = ` in ${participants[myUserId].responseTime} seconds`;
+    }
+
     if (isSurveyLocked) {
         lockStatus.textContent = "Survey Locked";
         lockStatus.classList.add('locked');
         optionBtns.forEach(btn => btn.disabled = true);
         if (mySelectedAnswer) {
-            yourAnswerText.textContent = `Time's up! You selected: ${mySelectedAnswer}`;
+            yourAnswerText.textContent = `Time's up! You selected: ${mySelectedAnswer}${myTime}`;
         } else {
             yourAnswerText.textContent = `Time's up! You did not select an answer.`;
         }
     } else {
         lockStatus.textContent = "Survey Open";
         lockStatus.classList.remove('locked');
-        optionBtns.forEach(btn => btn.disabled = false);
-        if (mySelectedAnswer) {
-            yourAnswerText.textContent = `You selected: ${mySelectedAnswer}`;
+        
+        // Only enable buttons if they haven't answered yet
+        if (mySelectedAnswer == null) {
+            optionBtns.forEach(btn => btn.disabled = false);
+            yourAnswerText.textContent = ``;
+        } else {
+            optionBtns.forEach(btn => btn.disabled = true);
+            yourAnswerText.textContent = `You selected: ${mySelectedAnswer}${myTime}`;
         }
     }
 }
@@ -78,26 +99,31 @@ joinParticipantBtn.addEventListener('click', () => {
     const name = nameInput.value.trim();
     if (!name) return alert('Please enter your name');
     
+    localStorage.setItem('surveyName', name);
     currentRole = 'participant';
-    socket.emit('join', { name, role: 'participant' });
+    socket.emit('join', { name, role: 'participant', userId: myUserId });
     switchScreen('participant');
 });
 
 joinControllerBtn.addEventListener('click', () => {
     currentRole = 'controller';
-    socket.emit('join', { name: 'Controller', role: 'controller' });
+    socket.emit('join', { name: 'Controller', role: 'controller', userId: myUserId });
     switchScreen('controller');
 });
 
 // Event Listeners (Participant)
 optionBtns.forEach(btn => {
     btn.addEventListener('click', (e) => {
-        if (isSurveyLocked) return;
+        // Prevent clicking if survey is locked OR if an answer is already selected
+        if (isSurveyLocked || mySelectedAnswer != null) return;
         
         const value = e.target.getAttribute('data-value');
         mySelectedAnswer = value;
         
-        optionBtns.forEach(b => b.classList.remove('selected'));
+        optionBtns.forEach(b => {
+            b.classList.remove('selected');
+            b.disabled = true; // Disable all buttons instantly
+        });
         e.target.classList.add('selected');
         
         socket.emit('submit_answer', value);
@@ -130,12 +156,22 @@ socket.on('state_update', (state) => {
     isSurveyLocked = state.surveyLocked;
     
     if (currentRole === 'participant') {
-        if (!isSurveyLocked) {
+        // If unlocked and answers are reset on backend, clear my local selected answer
+        if (!isSurveyLocked && state.participants[myUserId] && state.participants[myUserId].answer == null) {
             mySelectedAnswer = null;
             optionBtns.forEach(b => b.classList.remove('selected'));
             yourAnswerText.textContent = '';
+        } else if (state.participants[myUserId] && state.participants[myUserId].answer) {
+            // Restore answer from backend if we reconnected
+            mySelectedAnswer = state.participants[myUserId].answer;
+            optionBtns.forEach(b => {
+                b.classList.remove('selected');
+                if (b.getAttribute('data-value') === mySelectedAnswer) {
+                    b.classList.add('selected');
+                }
+            });
         }
-        updateParticipantUI();
+        updateParticipantUI(state.participants);
     } else if (currentRole === 'controller') {
         updateControllerUI(state.participants);
         if (isSurveyLocked) {
