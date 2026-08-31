@@ -152,6 +152,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 // Socket Events
+socket.on('connect', () => {
+    if (currentRole) {
+        // Automatically re-join if connection drops and reconnects
+        const name = localStorage.getItem('surveyName') || 'Participant';
+        socket.emit('join', { name, role: currentRole, userId: myUserId });
+    }
+});
+
 socket.on('state_update', (state) => {
     isSurveyLocked = state.surveyLocked;
     
